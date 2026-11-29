@@ -52,7 +52,7 @@ interface ReviewTableProps {
 export function ReviewTable({ submissions, metadata }: ReviewTableProps) {
   const [selectedSubmission, setSelectedSubmission] =
     useState<ReviewSubmission | null>(null);
-  const [score, setScore] = useState<number>(0);
+  const [score, setScore] = useState<number | "">(0);
   const [feedback, setFeedback] = useState("");
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
@@ -64,7 +64,7 @@ export function ReviewTable({ submissions, metadata }: ReviewTableProps) {
     startTransition(async () => {
       const result = await gradeSubmission({
         submissionId: selectedSubmission.id,
-        score,
+        score: score === "" ? 0 : score,
         feedback,
       });
 
@@ -73,7 +73,7 @@ export function ReviewTable({ submissions, metadata }: ReviewTableProps) {
       } else {
         toast.success(result.message);
         setSelectedSubmission(null);
-        setScore(0);
+        setScore("");
         setFeedback("");
         router.refresh();
       }
@@ -355,14 +355,20 @@ export function ReviewTable({ submissions, metadata }: ReviewTableProps) {
                       min={0}
                       max={100}
                       value={score}
-                      onChange={(e) =>
-                        setScore(
-                          Math.min(
-                            100,
-                            Math.max(0, parseInt(e.target.value) || 0),
-                          ),
-                        )
-                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === "") {
+                          setScore(""); // Biarkan kosong agar user bisa menghapus 0
+                          return;
+                        }
+                        const parsed = parseInt(val, 10);
+                        if (!isNaN(parsed)) {
+                          setScore(Math.min(100, Math.max(0, parsed)));
+                        }
+                      }}
+                      onBlur={() => {
+                        if (score === "") setScore(0); // Jika ditinggal kosong, baru balik ke 0
+                      }}
                     />
                   </div>
                   <div className="space-y-2">
