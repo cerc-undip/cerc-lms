@@ -2,6 +2,7 @@ import prisma from "@/lib/db";
 import { redirect } from "next/navigation";
 import { LessonMainWrapper } from "./_components/LessonMainWrapper";
 import { requireSession } from "@/app/data/auth/require-session";
+import { AuthUser } from "@/lib/access-control";
 
 type Params = Promise<{
   lessonId: string;
@@ -10,7 +11,8 @@ type Params = Promise<{
 
 export default async function LessonPage({ params }: { params: Params }) {
   const { lessonId, slug } = await params;
-  const { user } = await requireSession();
+	const session = await requireSession();
+  const user = session.user as AuthUser 
 
   const lesson = await prisma.lesson.findUnique({
     where: {
