@@ -46,6 +46,11 @@ export const auth = betterAuth({
         defaultValue: "IN_PROGRESS",
         input: false,
       },
+      totalPoints: {
+        type: "number",
+        required: false,
+        input: false,
+      },
     },
   },
 
@@ -53,7 +58,7 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user) => {
-          const nim = (user.nim as string).trim(); 
+          const nim = (user.nim as string).trim();
 
           const existing = await prisma.user.findUnique({
             where: { nim },
