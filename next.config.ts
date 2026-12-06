@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
 		remotePatterns: [
 			// Production:
 			{
-				hostname: "cerc-lms-bucket.t3.storage.dev",
+				hostname: "cerc-lms-new.t3.storage.dev",
 				port: "",
 				protocol: "https",
 			},

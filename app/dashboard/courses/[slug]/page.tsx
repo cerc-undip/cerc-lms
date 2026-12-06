@@ -105,6 +105,7 @@ export default async function CourseDetailPage({
 					<Card className="sticky top-24 overflow-hidden border-2 border-primary/10 shadow-lg">
 						<div className="relative w-full aspect-video">
 							<Image
+								src={`/api/s3/file/${course.fileKey.split("/").map(encodeURIComponent).join("/")}`}
 								// Dev Playground: Resolusi URL dinamis untuk MinIO lokal / S3
 								src={constructUrl(course.fileKey)}
 								// Production:
