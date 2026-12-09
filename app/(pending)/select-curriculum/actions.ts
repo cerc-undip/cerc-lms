@@ -57,6 +57,9 @@ export async function selectCurriculum(
 				status: true,
 				division: true,
 				selectedCurriculumId: true,
+				selectedCurriculum: {
+					select: { status: true },
+				},
 			},
 		});
 
@@ -68,8 +71,11 @@ export async function selectCurriculum(
 			return { error: "Your account is not verified yet." };
 		}
 
-		// Idempotency Check: Tolak jika user sudah pernah memilih kurikulum
-		if (dbUser.selectedCurriculumId) {
+		// Idempotency Check: Tolak jika user sudah pernah memilih kurikulum yang masih AKTIF
+		if (
+			dbUser.selectedCurriculumId &&
+			dbUser.selectedCurriculum?.status === "ACTIVE"
+		) {
 			return { error: "You have already selected a curriculum." };
 		}
 

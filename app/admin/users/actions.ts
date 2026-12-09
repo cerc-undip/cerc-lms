@@ -16,7 +16,7 @@ const updateUserRoleSchema = z.object({
 });
 
 export async function updateUserStatus(userId: string, newStatus: UserStatus) {
-  const session = await requireSession({ minRole: "ADMIN" });
+  const session = await requireSession({ minRole: "MENTOR" });
   const currentUser = session.user as AuthUser;
 
   try {
