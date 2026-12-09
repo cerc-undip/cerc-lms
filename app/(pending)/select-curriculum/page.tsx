@@ -5,7 +5,6 @@ import { requireSession } from "@/app/data/auth/require-session";
 import { getCurriculumByDivision } from "@/app/data/curriculum/get-curriculum-by-division";
 import prisma from "@/lib/db";
 import { CurriculumSelectionForm } from "./_components/CurriculumSelectionForm";
-import { Division } from "@/lib/generated/prisma/enums";
 
 export const metadata = {
 	title: "Pilih Kurikulum",
@@ -15,7 +14,31 @@ export const metadata = {
 export default async function SelectCurriculumPage() {
 	const { user } = await requireSession();
 
-	if (!user.division) {
+	const dbUser = await prisma.user.findUnique({
+		where: { id: user.id },
+		select: {
+			status: true,
+			role: true,
+			division: true,
+			selectedCurriculumId: true,
+			selectedCurriculum: {
+				select: { status: true },
+			},
+		},
+	});
+
+	if (dbUser?.role === "ADMIN" || dbUser?.role === "MENTOR") {
+		redirect("/admin");
+	}
+
+	if (
+		dbUser?.selectedCurriculumId &&
+		dbUser.selectedCurriculum?.status === "ACTIVE"
+	) {
+		redirect("/dashboard");
+	}
+
+	if (!dbUser?.division) {
 		return (
 			<div className="p-8 text-center">
 				<h1 className="text-2xl font-bold text-destructive">Akses Ditolak</h1>
@@ -26,9 +49,9 @@ export default async function SelectCurriculumPage() {
 		);
 	}
 
-	const curriculum = await getCurriculumByDivision(user.division as Division);
+	const curriculum = await getCurriculumByDivision(dbUser.division);
 
-	if (curriculum.length === 1) {
+	if (curriculum.length === 1 && dbUser.status === "VERIFIED") {
 		const targetCurriculum = curriculum[0];
 
 		await prisma.user.update({
@@ -49,7 +72,7 @@ export default async function SelectCurriculumPage() {
 					Pilih Jalur Pembelajaran
 				</h1>
 				<p className="text-muted-foreground">
-					Berdasarkan divisi <strong>{user.division}</strong>, berikut adalah
+					Berdasarkan divisi <strong>{dbUser.division}</strong>, berikut adalah
 					kurikulum yang tersedia untuk Anda.
 				</p>
 			</div>

@@ -84,6 +84,17 @@ async function authMiddleware(request: NextRequest) {
 			return NextResponse.redirect(new URL("/dashboard", request.url));
 		}
 
+		if (
+			user.banned === true ||
+			user.status === "REJECTED" ||
+			user.status === "ARCHIVED"
+		) {
+			if (!isRejectedPage && !isApiRoute) {
+				return NextResponse.redirect(new URL("/rejected", request.url));
+			}
+			return NextResponse.next();
+		}
+
 		if (user.status === "PENDING" || user.role === "GUEST") {
 			if (!isWaitingApprovalPage && !isApiRoute) {
 				return NextResponse.redirect(new URL("/waiting-approval", request.url));
@@ -91,7 +102,7 @@ async function authMiddleware(request: NextRequest) {
 			return NextResponse.next();
 		}
 
-		if (user.status === "REJECTED") {
+		if (user.status !== "VERIFIED") {
 			if (!isRejectedPage && !isApiRoute) {
 				return NextResponse.redirect(new URL("/rejected", request.url));
 			}
@@ -101,7 +112,7 @@ async function authMiddleware(request: NextRequest) {
 		const hasCurriculum = !!user.selectedCurriculumId;
 		const isRegularUser = user.role !== "ADMIN" && user.role !== "MENTOR";
 
-		if (user.status === "VERIFIED" && !hasCurriculum && isRegularUser) {
+		if (!hasCurriculum && isRegularUser) {
 			if (!isSelectCurriculumPage && !isApiRoute) {
 				return NextResponse.redirect(
 					new URL("/select-curriculum", request.url)
@@ -110,13 +121,8 @@ async function authMiddleware(request: NextRequest) {
 			return NextResponse.next();
 		}
 
-		if (user.status === "VERIFIED") {
-			const isStuckPage = isWaitingApprovalPage || isRejectedPage;
-			const isRedundantSelect = isSelectCurriculumPage && hasCurriculum;
-
-			if (isStuckPage || isRedundantSelect) {
-				return NextResponse.redirect(new URL("/dashboard", request.url));
-			}
+		if (isWaitingApprovalPage || isRejectedPage) {
+			return NextResponse.redirect(new URL("/dashboard", request.url));
 		}
 
 		if (isAdminRoute) {

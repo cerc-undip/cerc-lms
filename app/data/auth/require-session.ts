@@ -24,6 +24,8 @@ interface RequireSessionOptions {
 	loginRedirect?: string;
 	/** Custom redirect path when user doesn't have required role. Defaults to "/not-admin" */
 	unauthorizedRedirect?: string;
+	/** Allow unverified or guest users (still blocks banned, rejected, or archived users). Defaults to false */
+	allowUnverified?: boolean;
 }
 
 /**
@@ -51,6 +53,7 @@ export const requireSession = cache(
 			minRole,
 			loginRedirect = "/login",
 			unauthorizedRedirect = "/not-admin",
+			allowUnverified = false,
 		} = options;
 
 		const session = await auth.api.getSession({
@@ -59,6 +62,27 @@ export const requireSession = cache(
 
 		if (!session) {
 			return redirect(loginRedirect);
+		}
+
+		const sessionUser: {
+			status?: string | null;
+			banned?: boolean | null;
+			role?: string | null;
+		} = session.user;
+
+		if (
+			sessionUser.banned === true ||
+			sessionUser.status === "REJECTED" ||
+			sessionUser.status === "ARCHIVED"
+		) {
+			return redirect("/rejected");
+		}
+
+		if (
+			!allowUnverified &&
+			(sessionUser.status !== "VERIFIED" || sessionUser.role === "GUEST")
+		) {
+			return redirect("/waiting-approval");
 		}
 
 		// If minRole is specified, check if user has sufficient role level

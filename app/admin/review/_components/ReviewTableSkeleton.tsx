@@ -20,7 +20,7 @@ export function ReviewTableSkeleton() {
 			</div>
 
 			{/* Table skeleton */}
-			<div className="border rounded-md overflow-hidden bg-white">
+			<div className="border rounded-md overflow-hidden bg-card">
 				<Table>
 					<TableHeader>
 						<TableRow>
