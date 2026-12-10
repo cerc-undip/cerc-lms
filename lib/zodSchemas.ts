@@ -47,6 +47,59 @@ export const lessonSchema = z.object({
 		.optional(),
 });
 
+export const profileSchema = z.object({
+	name: z
+		.string()
+		.trim()
+		.min(2, { message: "Name must be at least 2 characters long" })
+		.max(100, { message: "Name cannot exceed 100 characters" }),
+	githubUrl: z
+		.string()
+		.trim()
+		.refine(
+			(val) => {
+				if (!val) return true;
+				try {
+					const parsed = new URL(val);
+					return (
+						(parsed.protocol === "https:" || parsed.protocol === "http:") &&
+						(parsed.hostname === "github.com" ||
+							parsed.hostname === "www.github.com")
+					);
+				} catch {
+					return false;
+				}
+			},
+			{
+				message:
+					"Please enter a valid GitHub profile URL (e.g. https://github.com/username)",
+			}
+		),
+	linkedinUrl: z
+		.string()
+		.trim()
+		.refine(
+			(val) => {
+				if (!val) return true;
+				try {
+					const parsed = new URL(val);
+					return (
+						(parsed.protocol === "https:" || parsed.protocol === "http:") &&
+						(parsed.hostname === "linkedin.com" ||
+							parsed.hostname === "www.linkedin.com")
+					);
+				} catch {
+					return false;
+				}
+			},
+			{
+				message:
+					"Please enter a valid LinkedIn profile URL (e.g. https://linkedin.com/in/username)",
+			}
+		),
+});
+
 export type CourseSchemaType = z.infer<typeof courseSchema>;
 export type ChapterSchemaType = z.infer<typeof chapterSchema>;
 export type LessonSchemaType = z.infer<typeof lessonSchema>;
+export type ProfileSchemaType = z.infer<typeof profileSchema>;

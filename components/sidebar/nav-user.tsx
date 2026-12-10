@@ -4,6 +4,7 @@ import {
 	IconDashboard,
 	IconDotsVertical,
 	IconLogout,
+	IconUser,
 } from "@tabler/icons-react";
 
 import {
@@ -45,6 +46,12 @@ export function NavUser() {
 				division: (session.user as unknown as { division?: string | null }).division,
 			}
 		: null;
+
+	const userRole = (session?.user as unknown as { role?: string | null })?.role;
+	const profileHref =
+		userRole === "ADMIN" || userRole === "MENTOR"
+			? "/admin/profile"
+			: "/dashboard/profile";
 
 	return (
 		<SidebarMenu>
@@ -104,6 +111,12 @@ export function NavUser() {
 							</DropdownMenuLabel>
 							<DropdownMenuSeparator />
 							<DropdownMenuGroup>
+								<DropdownMenuItem asChild>
+									<Link href={profileHref}>
+										<IconUser />
+										Profile
+									</Link>
+								</DropdownMenuItem>
 								<DropdownMenuItem asChild>
 									<Link href="/">
 										<HomeIcon />

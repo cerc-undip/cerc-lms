@@ -40,7 +40,7 @@ const updateStructureSchema = z.object({
 });
 
 export async function createCurriculum(prevState: unknown, formData: FormData) {
-	const session = await requireSession({ minRole: "ADMIN" });
+	const session = await requireSession({ minRole: "MENTOR" });
 	const user = session.user;
 
 	const req = await request();
@@ -163,24 +163,33 @@ export async function archiveCurriculum(curriculumId: string) {
 	if (!curriculumId) return { error: "ID is required" };
 
 	try {
-		await prisma.curriculum.update({
-			where: { id: curriculumId },
-			data: { status: "ARCHIVED" },
-		});
-
 		const curriculum = await prisma.curriculum.findUnique({
 			where: { id: curriculumId },
 			select: { title: true },
 		});
 
-		await prisma.adminLog.create({
-			data: {
-				action: "ARCHIVE_CURRICULUM",
-				entity: "Curriculum",
-				details: `Archived curriculum ${curriculum?.title || curriculumId}`,
-				userId: session.user.id,
-			},
-		});
+		if (!curriculum) {
+			return { error: "Curriculum not found." };
+		}
+
+		await prisma.$transaction([
+			prisma.curriculum.update({
+				where: { id: curriculumId },
+				data: { status: "ARCHIVED" },
+			}),
+			prisma.user.updateMany({
+				where: { selectedCurriculumId: curriculumId },
+				data: { selectedCurriculumId: null },
+			}),
+			prisma.adminLog.create({
+				data: {
+					action: "ARCHIVE_CURRICULUM",
+					entity: "Curriculum",
+					details: `Archived curriculum ${curriculum.title}`,
+					userId: session.user.id,
+				},
+			}),
+		]);
 
 		revalidatePath("/admin/curriculum");
 		return { success: true };
