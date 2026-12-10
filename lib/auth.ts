@@ -51,6 +51,16 @@ export const auth = betterAuth({
         required: false,
         input: false,
       },
+      githubUrl: {
+        type: "string",
+        required: false,
+        input: false,
+      },
+      linkedinUrl: {
+        type: "string",
+        required: false,
+        input: false,
+      },
     },
   },
 
