@@ -129,7 +129,7 @@ const data = {
   navSecondary: [
     {
       title: "Settings",
-      url: "#",
+      url: "/admin/profile",
       icon: IconSettings,
     },
     {
