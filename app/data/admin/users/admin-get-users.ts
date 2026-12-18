@@ -1,9 +1,24 @@
 import "server-only";
 
+import { z } from "zod";
 import prisma from "@/lib/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
-import type { UserStatus, Division } from "@/lib/generated/prisma/enums";
+import { Division, type UserStatus } from "@/lib/generated/prisma/enums";
 import { requireSession } from "@/app/data/auth/require-session";
+
+const adminUserSelect = {
+	id: true,
+	name: true,
+	email: true,
+	nim: true,
+	division: true,
+	status: true,
+	role: true,
+	createdAt: true,
+	image: true,
+} as const satisfies Prisma.UserSelect;
+
+type AdminUserRow = Prisma.UserGetPayload<{ select: typeof adminUserSelect }>;
 
 export async function getUsers(
 	statusFilter?: UserStatus | "ALL",
@@ -15,31 +30,44 @@ export async function getUsers(
 	const session = await requireSession({ minRole: "MENTOR" });
 	const user = session.user;
 
-	const whereClause: Prisma.UserWhereInput = {};
+	const conditions: Prisma.UserWhereInput[] = [];
 
-	// Mentor hanya bisa melihat user satu divisi atau user yang belum punya divisi (Pending)
-	if (user.role !== "ADMIN" && user.division) {
-		whereClause.OR = [
-			{ division: user.division as Division },
-			{ division: null },
-		];
+	// Non-admin (MENTOR) can only view users in their own division
+	if (user.role !== "ADMIN") {
+		const parsedDivision = z.nativeEnum(Division).safeParse(user.division);
+		if (!parsedDivision.success) {
+			const emptyUsers: AdminUserRow[] = [];
+			return {
+				users: emptyUsers,
+				metadata: {
+					total: 0,
+					page,
+					limit,
+					totalPages: 0,
+				},
+			};
+		}
+		conditions.push({ division: parsedDivision.data });
+	} else if (divisionFilter && divisionFilter !== "ALL") {
+		conditions.push({ division: divisionFilter });
 	}
 
 	if (statusFilter && statusFilter !== "ALL") {
-		whereClause.status = statusFilter;
-	}
-
-	if (divisionFilter && divisionFilter !== "ALL") {
-		whereClause.division = divisionFilter;
+		conditions.push({ status: statusFilter });
 	}
 
 	if (searchQuery) {
-		whereClause.OR = [
-			{ name: { contains: searchQuery, mode: "insensitive" } },
-			{ email: { contains: searchQuery, mode: "insensitive" } },
-			{ nim: { contains: searchQuery, mode: "insensitive" } },
-		];
+		conditions.push({
+			OR: [
+				{ name: { contains: searchQuery, mode: "insensitive" } },
+				{ email: { contains: searchQuery, mode: "insensitive" } },
+				{ nim: { contains: searchQuery, mode: "insensitive" } },
+			],
+		});
 	}
+
+	const whereClause: Prisma.UserWhereInput =
+		conditions.length > 0 ? { AND: conditions } : {};
 
 	const [users, total] = await Promise.all([
 		prisma.user.findMany({
@@ -49,17 +77,7 @@ export async function getUsers(
 			},
 			take: limit,
 			skip: (page - 1) * limit,
-			select: {
-				id: true,
-				name: true,
-				email: true,
-				nim: true,
-				division: true,
-				status: true,
-				role: true,
-				createdAt: true,
-				image: true,
-			},
+			select: adminUserSelect,
 		}),
 		prisma.user.count({ where: whereClause }),
 	]);

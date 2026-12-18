@@ -6,51 +6,91 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { CACHE_TAGS } from "@/lib/cache";
 import type { AuthUser } from "@/lib/access-control";
 import { ROLE_LEVELS } from "@/lib/constants";
-import { Role, type UserStatus } from "@/lib/generated/prisma/enums";
+import type { Prisma } from "@/lib/generated/prisma/client";
+import { Division, Role, UserStatus } from "@/lib/generated/prisma/enums";
 
 import { requireSession } from "@/app/data/auth/require-session";
+
+const updateUserStatusSchema = z.object({
+  userId: z.string().min(1),
+  newStatus: z.nativeEnum(UserStatus),
+});
 
 const updateUserRoleSchema = z.object({
   userId: z.string().min(1),
   newRole: z.nativeEnum(Role),
 });
 
+const deleteUserSchema = z.object({
+  userId: z.string().min(1),
+});
+
+const MENTOR_MANAGEABLE_ROLES: Role[] = Object.values(Role).filter(
+  (role) => ROLE_LEVELS[role] < ROLE_LEVELS.MENTOR,
+);
+
 export async function updateUserStatus(userId: string, newStatus: UserStatus) {
   const session = await requireSession({ minRole: "MENTOR" });
-  const currentUser = session.user as AuthUser;
+  const currentUser = session.user;
 
   try {
-    const targetUser = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { division: true, name: true },
-    });
-
-    if (!targetUser) return { error: "User not found" };
-
-    // Access Control: Admin OR (Mentor AND (same division OR target has no division))
-    if (currentUser.role !== "ADMIN") {
-      if (targetUser.division && targetUser.division !== currentUser.division) {
-        return { error: "Unauthorized: Different division" };
-      }
+    const parsed = updateUserStatusSchema.safeParse({ userId, newStatus });
+    if (!parsed.success) {
+      return { error: "Invalid input" };
     }
 
-    await prisma.user.update({
-      where: { id: userId },
-      data: { status: newStatus },
+    const { userId: targetUserId, newStatus: validatedStatus } = parsed.data;
+
+    if (currentUser.id === targetUserId) {
+      return { error: "You cannot change your own status here." };
+    }
+
+    const whereClause: Prisma.UserWhereInput = { id: targetUserId };
+
+    if (currentUser.role !== "ADMIN") {
+      const parsedDivision = z.nativeEnum(Division).safeParse(currentUser.division);
+      if (!parsedDivision.success) {
+        return { error: "Unauthorized: No division assigned" };
+      }
+
+      whereClause.division = parsedDivision.data;
+      whereClause.role = { in: MENTOR_MANAGEABLE_ROLES };
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const result = await tx.user.updateMany({
+        where: whereClause,
+        data: { status: validatedStatus },
+      });
+
+      if (result.count !== 1) {
+        return false;
+      }
+
+      const updatedUser = await tx.user.findUnique({
+        where: { id: targetUserId },
+        select: { name: true },
+      });
+
+      await tx.adminLog.create({
+        data: {
+          action: "UPDATE_STATUS",
+          entity: "User",
+          details: `Changed status of ${updatedUser?.name || targetUserId} to ${validatedStatus}`,
+          userId: currentUser.id,
+        },
+      });
+
+      return true;
     });
 
-    await prisma.adminLog.create({
-      data: {
-        action: "UPDATE_STATUS",
-        entity: "User",
-        details: `Changed status of ${targetUser.name || userId} to ${newStatus}`,
-        userId: currentUser.id,
-      },
-    });
+    if (!updated) {
+      return { error: "Unable to update user status" };
+    }
 
     revalidatePath("/admin/users");
     revalidateTag(CACHE_TAGS.ADMIN_STATS, "max");
-    return { success: true, message: `Status updated to ${newStatus}` };
+    return { success: true, message: `Status updated to ${validatedStatus}` };
   } catch {
     return { error: "Failed to update status" };
   }
@@ -120,15 +160,22 @@ export async function updateUserRole(userId: string, newRole: Role) {
 
 export async function deleteUser(userId: string) {
   const session = await requireSession({ minRole: "ADMIN" });
-  const currentUser = session.user as AuthUser;
+  const currentUser = session.user;
 
   try {
-    if (currentUser.id === userId) {
+    const parsed = deleteUserSchema.safeParse({ userId });
+    if (!parsed.success) {
+      return { error: "Invalid input" };
+    }
+
+    const targetUserId = parsed.data.userId;
+
+    if (currentUser.id === targetUserId) {
       return { error: "You cannot delete your own account." };
     }
 
     const targetUser = await prisma.user.findUnique({
-      where: { id: userId },
+      where: { id: targetUserId },
       select: { division: true, status: true, name: true },
     });
 
@@ -139,22 +186,15 @@ export async function deleteUser(userId: string) {
       return { error: "User must be archived before deletion" };
     }
 
-    // Access Control: Admin OR (Mentor AND (same division OR target has no division))
-    if (currentUser.role !== "ADMIN") {
-      if (targetUser.division && targetUser.division !== currentUser.division) {
-        return { error: "Unauthorized: Different division" };
-      }
-    }
-
     await prisma.user.delete({
-      where: { id: userId },
+      where: { id: targetUserId },
     });
 
     await prisma.adminLog.create({
       data: {
         action: "DELETE_USER",
         entity: "User",
-        details: `Deleted user ${targetUser.name || userId} (was ${targetUser.division || "No Division"})`,
+        details: `Deleted user ${targetUser.name || targetUserId} (was ${targetUser.division || "No Division"})`,
         userId: currentUser.id,
       },
     });

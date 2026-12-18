@@ -3,7 +3,6 @@
 import { requireSession } from "@/app/data/auth/require-session";
 import arcjet, { fixedWindow } from "@/lib/arcjet";
 import prisma from "@/lib/db";
-import { Division } from "@/lib/generated/prisma/enums";
 import { ApiResponse } from "@/lib/types";
 import {
 	chapterSchema,
@@ -78,17 +77,17 @@ export async function editCourse(
 			};
 		}
 
-		const division = result.data.division
-			? (result.data.division as Division)
-			: undefined;
+		const { division: requestedDivision, ...courseData } = result.data;
+		const nextDivision =
+			user.role === "ADMIN" ? requestedDivision : undefined;
 
 		await prisma.course.update({
 			where: {
 				id: courseId,
 			},
 			data: {
-				...result.data,
-				division: division,
+				...courseData,
+				...(nextDivision !== undefined ? { division: nextDivision } : {}),
 			},
 		});
 
@@ -96,7 +95,7 @@ export async function editCourse(
 			data: {
 				action: "UPDATE_COURSE",
 				entity: "Course",
-				details: `Updated course ${result.data.title || courseId}`,
+				details: `Updated course ${courseData.title || courseId}`,
 				userId: user.id,
 			},
 		});
