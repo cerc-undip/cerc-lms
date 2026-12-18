@@ -12,20 +12,16 @@ interface PageProps {
 export async function generateMetadata({
 	params,
 }: PageProps): Promise<Metadata> {
-	try {
-		const { lessonId } = await params;
-		const lesson = await prisma.lesson.findUnique({
-			where: { id: lessonId },
-			select: { title: true },
-		});
-		return {
-			title: lesson?.title ? `Preview: ${lesson.title}` : "Preview Lesson",
-		};
-	} catch {
-		return {
-			title: "Preview Lesson",
-		};
-	}
+	const { courseId, lessonId } = await params;
+	const course = await adminGetCourse(courseId);
+
+	const lesson = course.chapters
+		.flatMap((chapter) => chapter.lessons)
+		.find((item) => item.id === lessonId);
+
+	return {
+		title: lesson?.title ? `Preview: ${lesson.title}` : "Preview Lesson",
+	};
 }
 
 export default async function AdminPreviewLessonPage({ params }: PageProps) {
