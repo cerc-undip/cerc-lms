@@ -1,9 +1,19 @@
 import { Suspense } from "react";
+import { z } from "zod";
 import { getUsers } from "@/app/data/admin/users/admin-get-users";
 import UserTable from "./_components/UserTable";
 import { UserTableSkeleton } from "./_components/UserTableSkeleton";
-import type { Division, UserStatus } from "@/lib/generated/prisma/enums";
+import { Division, UserStatus } from "@/lib/generated/prisma/enums";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+	parseEnumParam,
+	parsePageParam,
+	parseSearchParam,
+	type SearchParamValue,
+} from "@/lib/search-params";
+
+const userStatusSchema = z.nativeEnum(UserStatus);
+const divisionSchema = z.nativeEnum(Division);
 
 export const metadata = {
 	title: "Users Management | Admin CERC",
@@ -11,20 +21,28 @@ export const metadata = {
 
 interface AdminUsersPageProps {
 	searchParams: Promise<{
-		status?: string;
-		division?: string;
-		search?: string;
-		page?: string;
+		status?: SearchParamValue;
+		division?: SearchParamValue;
+		search?: SearchParamValue;
+		page?: SearchParamValue;
 	}>;
 }
 
 export default async function AdminUsersPage(props: AdminUsersPageProps) {
 	const searchParams = await props.searchParams;
 
-	const statusFilter = (searchParams.status as UserStatus) || "ALL";
-	const divisionFilter = (searchParams.division as Division) || "ALL";
-	const searchQuery = searchParams.search || "";
-	const page = Number(searchParams.page) || 1;
+	const statusFilter = parseEnumParam(
+		searchParams.status,
+		userStatusSchema,
+		"ALL",
+	);
+	const divisionFilter = parseEnumParam(
+		searchParams.division,
+		divisionSchema,
+		"ALL",
+	);
+	const searchQuery = parseSearchParam(searchParams.search);
+	const page = parsePageParam(searchParams.page);
 	const limit = 10;
 
 	const { users, metadata } = await getUsers(

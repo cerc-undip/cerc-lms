@@ -3,6 +3,11 @@ import { getLogs } from "@/app/data/admin/logs/get-logs";
 import LogsTable from "./_components/LogsTable";
 import { Card, CardContent } from "@/components/ui/card";
 import { LogsTableSkeleton } from "./_components/LogsTableSkeleton";
+import {
+	parsePageParam,
+	parseSearchParam,
+	type SearchParamValue,
+} from "@/lib/search-params";
 
 export const metadata = {
 	title: "Logs | Admin CERC",
@@ -10,16 +15,16 @@ export const metadata = {
 
 interface AdminLogsPageProps {
 	searchParams: Promise<{
-		search?: string;
-		page?: string;
+		search?: SearchParamValue;
+		page?: SearchParamValue;
 	}>;
 }
 
 export default async function AdminLogsPage(props: AdminLogsPageProps) {
 	const searchParams = await props.searchParams;
 
-	const searchQuery = searchParams.search || "";
-	const page = Number(searchParams.page) || 1;
+	const searchQuery = parseSearchParam(searchParams.search);
+	const page = parsePageParam(searchParams.page);
 	const limit = 20;
 
 	const { logs, metadata } = await getLogs(page, limit, searchQuery);
